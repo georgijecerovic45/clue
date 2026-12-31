@@ -7,6 +7,7 @@ import { devir, devirAc, devirDinle, kisa, motorAdi, sinirYazi } from './devir.j
 import { stil } from './stiller/index.js';
 import { stilKazan, gezginYap, gezginler, suslerCiz } from './stilli.js';
 import { ayar } from './ayarlar.js';
+import { haritaSinirlari, AD_YOK, cssMetni } from './harita-gorsel.js';
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (t, o = {}) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(o)) e.setAttribute(k, v); return e; };
 const az = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -77,6 +78,7 @@ export function canliOlay(o, ctx) {
   sahne?.olay(o);
   if (o.e === 'bitir') isler.delete(o.id);
 }
+
 
 export function canliHarita(tuval, ctx) {
   const D = () => ctx.D();
@@ -502,13 +504,51 @@ export function canliHarita(tuval, ctx) {
   }
   const dosyaEkle = (p) => { if (!K.serbest.includes(p)) K.serbest.push(p); const r = kok.getBoundingClientRect(); K.konum['d:' + p] ??= dunyada({ clientX: r.left + kok.clientWidth / 2, clientY: r.top + kok.clientHeight / 2 }).map(Math.round); sakla(); guncelle(); N.get('d:' + p)?.e.focus({ preventScroll: true }); };
   kok.append(h('div.lejant', h('i.kalin'), cevir('alwaysReads'), h('i.ince'), cevir('onDemandTitle')));
+  let gorselButon, adButon, adGizle = false;
   doldur(ust,
     h('button.dugme', { onclick: () => ctx.ara({ yer: cevir('addWhichFile'), sec: (d) => dosyaEkle(d.yol) }) }, ikon('dosya'), cevir('addFile')),
     h('button.dugme', { onclick: () => ctx.yeniDosya((p) => dosyaEkle(p)) }, ikon('arti'), cevir('newRule')),
     h('button.dugme', { onclick: sigdir }, ikon('sigdir'), cevir('fit')),
-    h('button.dugme', { onclick: () => { const e = K.konum; K.konum = {}; sakla(); guncelle(); sigdir(); tost(cevir('rearranged'), cevir('undo'), () => { K.konum = e; sakla(); guncelle(); sigdir(); }); } }, ikon('diz'), cevir('rearrange')));
+    h('button.dugme', { onclick: () => { const e = K.konum; K.konum = {}; sakla(); guncelle(); sigdir(); tost(cevir('rearranged'), cevir('undo'), () => { K.konum = e; sakla(); guncelle(); sigdir(); }); } }, ikon('diz'), cevir('rearrange')),
+    gorselButon = h('button.dugme', { title: cevir('saveImage'), 'aria-label': cevir('saveImage'), onclick: () => gorselKaydet(!adGizle) }, ikon('kopyala'), cevir('saveImage')),
+    adButon = h('button.dugme', { 'aria-label': cevir('hideNames'), 'aria-pressed': 'false', onclick: () => { adGizle = !adGizle; adButon.setAttribute('aria-pressed', String(adGizle)); adButon.classList.toggle('secili', adGizle); } }, ikon('kapaligoz'), cevir('hideNames')));
 
   rafCiz(); guncelle(); sigdir();
+
+  // Bütün haritayı PNG olarak indirir; adlar = false ise ajan ve dosya adları gizlenir.
+  async function gorselKaydet(adlar) {
+    const l = [...N.values()].map((n) => ({ x: n.x, y: n.y, w: n.e.offsetWidth || 60, h: n.e.offsetHeight || 40 }));
+    const kutu = haritaSinirlari(l); if (!kutu) return;
+    const [x0, y0, x1, y1] = kutu, w = x1 - x0, hh = y1 - y0;
+    const kokStil = getComputedStyle(kok), kp = getComputedStyle(document.documentElement);
+    let degisken = ''; for (const p of kp) if (p.startsWith('--')) degisken += `${p}:${kp.getPropertyValue(p)};`;
+    const eklenti = (el) => {
+      const e = el.cloneNode(true);
+      for (const x of [e, ...e.querySelectorAll('*')]) { x.removeAttribute('id'); x.removeAttribute('tabindex'); x.removeAttribute('role'); x.removeAttribute('draggable'); }
+      // Kazan çizimi canvas'ta: klonu boş gelir, canlı çizimi resme çevir.
+      const oCan = [el, ...el.querySelectorAll('canvas')], eCan = [e, ...e.querySelectorAll('canvas')];
+      oCan.forEach((c, i) => { if (c.tagName !== 'CANVAS') return; const g = document.createElement('img'); g.src = c.toDataURL(); g.style.cssText = c.style.cssText + ';width:' + c.offsetWidth + 'px;height:' + c.offsetHeight + 'px'; eCan[i].replaceWith(g); });
+      if (!adlar) { for (const x of e.querySelectorAll('.t,b,.huby,[title]')) { if (x.classList.contains('huby')) x.textContent = ''; else if (x.matches('.t,b')) x.textContent = AD_YOK; x.removeAttribute('title'); } e.removeAttribute('aria-label'); }
+      return e;
+    };
+    const dunyaK = document.createElement('div'); dunyaK.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    dunyaK.setAttribute('style', `position:relative;width:${w}px;height:${hh}px;${degisken}background-color:${kp.getPropertyValue('--zemin')};background-image:${kokStil.backgroundImage};background-position:${G.x - x0}px ${G.y - y0}px`);
+    for (const n of N.values()) { const e = eklenti(n.e); e.style.position = 'absolute'; e.style.left = `${n.x - x0 - n.e.offsetWidth / 2}px`; e.style.top = `${n.y - y0 - n.e.offsetHeight / 2}px`; e.style.transform = 'none'; e.style.margin = '0'; dunyaK.append(e); }
+    const fo = svg('foreignObject', { x: x0, y: y0, width: w, height: hh }); fo.append(dunyaK);
+    const cizim = svg('svg', { xmlns: NS, width: w, height: hh, viewBox: `${x0} ${y0} ${w} ${hh}` });
+    const stil_ = document.createElementNS(NS, 'style'); stil_.textContent = cssMetni() + `\n.bastir{display:none}\n.hub,.dg{outline:none!important}`;
+    const iplerK = ipler.cloneNode(true); for (const p of iplerK.querySelectorAll('.ipdokun,.nokta,.isik')) p.remove(); iplerK.setAttribute('width', w); iplerK.setAttribute('height', hh); iplerK.setAttribute('viewBox', `${x0} ${y0} ${w} ${hh}`);
+    cizim.append(stil_, iplerK, fo);
+    const metin = new XMLSerializer().serializeToString(cizim);
+    const resim = new Image();
+    await new Promise((cok, red) => { resim.onload = cok; resim.onerror = red; resim.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(metin); });
+    const tuval2 = document.createElement('canvas'); tuval2.width = Math.ceil(w * 2); tuval2.height = Math.ceil(hh * 2);
+    const b2 = tuval2.getContext('2d'); b2.scale(2, 2); b2.fillStyle = kp.getPropertyValue('--zemin').trim(); b2.fillRect(0, 0, w, hh); b2.drawImage(resim, 0, 0, w, hh);
+    const blob = await new Promise((cok) => tuval2.toBlob(cok, 'image/png'));
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'clue-harita.png'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    tost(cevir('imageSaved'));
+  }
   const baglamAl = (a) => api('baglam?a=' + encodeURIComponent(a)).then((r) => { const x = halAl(a); if (r.baglam && (!x.baglam || x.baglam.oturum !== r.baglam.oturum)) { x.baglam = r.baglam; if (canliMi) kazanCiz(a); } }).catch(() => {});
   for (const a of K.ajan) baglamAl(a);
   for (const p of pencereler.values()) if (!p.kapali) kok.append(p.kap);

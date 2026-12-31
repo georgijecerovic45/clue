@@ -799,5 +799,8 @@
   "swAgentRemoved": "{name} sürüden ayrıldı.",
   "swHandoff": "{name} {from} limitine ulaştı — iş {to} motoruna devredildi.",
   "errSwarmMaxAgents": "Bir sürüye en fazla 24 ajan eklenebilir.",
-  "errSwarmFinished": "Bu hedef zaten tamamlandı."
+  "errSwarmFinished": "Bu hedef zaten tamamlandı.",
+  "saveImage": "Görüntü olarak kaydet",
+  "hideNames": "Adları gizle",
+  "imageSaved": "Harita görüntü olarak kaydedildi."
 }
