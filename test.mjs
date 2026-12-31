@@ -24,6 +24,7 @@ import { dagit, islemCoz, kimCalisiyor, yazilanDosyalar, baslatan, claudeMu, cla
 import { ustDuzelt } from './win.mjs';
 import { sohbetKayitDefteri } from './sohbetkayit.mjs';
 import { hedefTamamMi, turIstegi, ozetCikar } from './suru.mjs';
+import { haritaSinirlari, AD_YOK, cssMetni } from './public/harita-gorsel.js';
 
 const T = duz(fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));   // native: Windows'un kısa adını da açar (RUNNER~1)
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -1074,4 +1075,21 @@ test('sürü otomatik devir: Claude limite takılınca aynı turda kurulu Gemini
     agySil();
     claudeler.forEach((p, i) => { if (onceki[i]) { fs.writeFileSync(p, onceki[i]); fs.chmodSync(p, 0o755); } else fs.rmSync(p, { force: true }); });
   }
+});
+
+// Haritayı görüntü olarak kaydetme (#20): bütün haritanın sınırları.
+test('haritaSinirlari: boş harita null, dolu harita bütün düğümleri ve boşluğu kapsar', () => {
+  assert.equal(haritaSinirlari([]), null);
+  const [x0, y0, x1, y1] = haritaSinirlari([{ x: 100, y: 50, w: 40, h: 20 }, { x: 400, y: 300, w: 60, h: 30 }]);
+  assert.ok(x0 <= 80 - 100 && x1 >= 430 + 100, 'yatayda en geniş düğüm + kenar boşluğu');
+  assert.ok(y0 <= 40 - 50 && y1 >= 315 + 80, 'dikeyde en geniş düğüm + kenar boşluğu');
+  const [a0, b0] = haritaSinirlari([{ x: 100, y: 50, w: 40, h: 20 }], { kenar: 0, alt: 0, ust: 0 });
+  assert.deepEqual([a0, b0], [80, 40]);
+});
+
+test('AD_YOK is a placeholder, and cssMetni skips sheets it may not read', () => {
+  assert.equal(typeof AD_YOK, 'string');
+  const gizli = { get cssRules() { throw new Error('cross-origin'); } };
+  const sahte = { get cssRules() { return [{ cssText: '.a{color:red}' }]; } };
+  assert.equal(cssMetni([gizli, sahte]).trim(), '.a{color:red}');
 });

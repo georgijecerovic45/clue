@@ -844,5 +844,8 @@
   "swAgentRemoved": "{name} left the swarm.",
   "swHandoff": "{name} hit the {from} limit — handed off to {to}.",
   "errSwarmMaxAgents": "You can add up to 24 agents to a swarm.",
-  "errSwarmFinished": "This mission is already finished."
+  "errSwarmFinished": "This mission is already finished.",
+  "saveImage": "Save image",
+  "hideNames": "Hide names",
+  "imageSaved": "The map was saved as an image."
 }
